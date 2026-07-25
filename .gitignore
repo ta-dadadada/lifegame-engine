@@ -1,0 +1,6 @@
+.project.local/
+.agent-session.md
+*.local.md
+.agent-goal.md
+target/
+/dist/
