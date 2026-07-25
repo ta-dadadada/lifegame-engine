@@ -1,0 +1,9 @@
+[workspace]
+members = [
+    "crates/life-core",
+    "crates/life-wasm",
+]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
