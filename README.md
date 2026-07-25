@@ -8,6 +8,7 @@ Rustで実装する、WebAssembly対応のライフゲームエンジンです�
 - `wasm32-unknown-unknown` ターゲット
 - wasm-pack 0.15.0
 - Node.js（WebAssemblyテストを実行する場合）
+- Python 3（ローカルWeb UIを配信する場合）
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -27,13 +28,27 @@ cargo test --workspace
 wasm-pack test --node crates/life-wasm
 ```
 
-## WebAssemblyビルド
+## Web UI
 
 ```sh
-./scripts/build-web.sh
+./scripts/serve-local.sh
 ```
 
-ES Modules向けの生成物は`dist/wasm/`へ出力されます。
+`http://127.0.0.1:8000/`をブラウザで開きます。ポートを変更する場合は、
+引数で指定します。
+
+```sh
+./scripts/serve-local.sh 8080
+```
+
+配信用の静的サイトだけを生成する場合は、次を実行します。
+
+```sh
+./scripts/build-site.sh
+```
+
+`web/`の静的ファイルとES Modules向けのWebAssembly生成物は、
+`dist/`へ集約されます。
 
 ## 品質チェック
 

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#071d2b" />
+    <meta
+      name="description"
+      content="An interactive Conway's Game of Life field powered by Rust and WebAssembly."
+    />
+    <title>Cell Atlas — Conway's Game of Life</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main id="app" class="page">
+      <header class="masthead">
+        <div>
+          <p class="eyebrow">Life engine / B3·S23 / Toroidal</p>
+          <h1>Cell Atlas</h1>
+        </div>
+        <p class="lede">
+          A live 160 × 100 field. Set a rhythm, disturb a cell, and watch
+          local rules become a moving landscape.
+        </p>
+      </header>
+
+      <section class="instrument" aria-labelledby="instrument-title">
+        <h2 id="instrument-title" class="visually-hidden">
+          Conway's Game of Life controls and field
+        </h2>
+
+        <div class="control-deck">
+          <div
+            class="button-bank"
+            role="group"
+            aria-label="Simulation controls"
+          >
+            <button id="play-button" class="primary-control" type="button">
+              Play
+            </button>
+            <button id="pause-button" type="button" disabled>Pause</button>
+            <button id="step-button" type="button">Step</button>
+            <button id="clear-button" type="button">Clear</button>
+            <button id="randomize-button" type="button">Randomize</button>
+          </div>
+
+          <label class="speed-control" for="speed-input">
+            <span>Generations per second</span>
+            <span class="speed-input-row">
+              <input
+                id="speed-input"
+                type="range"
+                min="1"
+                max="30"
+                step="1"
+                value="10"
+              />
+              <output id="speed-output" for="speed-input">10</output>
+            </span>
+          </label>
+        </div>
+
+        <div class="readout" aria-live="polite">
+          <div class="run-state">
+            <span class="state-light" aria-hidden="true"></span>
+            <span id="simulation-state">Paused</span>
+          </div>
+          <dl>
+            <div>
+              <dt>Generation</dt>
+              <dd id="generation-output">0</dd>
+            </div>
+            <div>
+              <dt>Alive</dt>
+              <dd id="population-output">0</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="field-shell">
+          <div class="axis axis-x" aria-hidden="true">
+            <span>0</span>
+            <span>X / 160 columns</span>
+            <span>160</span>
+          </div>
+          <div class="field-row">
+            <div class="axis axis-y" aria-hidden="true">
+              <span>0</span>
+              <span>Y / 100 rows</span>
+              <span>100</span>
+            </div>
+            <div
+              class="canvas-scroll"
+              role="region"
+              tabindex="0"
+              aria-label="Scrollable life field"
+            >
+              <canvas
+                id="life-canvas"
+                width="1280"
+                height="800"
+                aria-label="Conway's Game of Life field with 160 columns and 100 rows. Click or tap a cell to toggle it."
+              ></canvas>
+            </div>
+          </div>
+        </div>
+
+        <p class="field-note">
+          Click or tap the field to toggle a cell. Editing remains available
+          while the simulation is running.
+        </p>
+      </section>
+
+      <footer class="page-footer">
+        <span>Rust → WebAssembly → Canvas 2D</span>
+        <a href="https://github.com/ta-dadadada/lifegame-engine"
+          >View source</a
+        >
+      </footer>
+    </main>
+
+    <main id="app-error" class="error-panel" role="alert" hidden>
+      <p class="eyebrow">Initialization stopped</p>
+      <h1>Failed to initialize the simulation.</h1>
+      <p>Reload the page to try again.</p>
+    </main>
+
+    <noscript>
+      <p class="noscript-message">
+        JavaScript is required to run this simulation.
+      </p>
+    </noscript>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

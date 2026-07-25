@@ -47,6 +47,14 @@ impl Universe {
             .map_err(|error| JsError::new(&error.to_string()))
     }
 
+    /// セル配列全体を置き換えて世代数を0へ戻す。
+    #[wasm_bindgen(js_name = replaceCells)]
+    pub fn replace_cells(&mut self, cells: Box<[u8]>) -> Result<(), JsError> {
+        self.inner
+            .replace_cells(&cells)
+            .map_err(|error| JsError::new(&error.to_string()))
+    }
+
     /// 盤面の幅を返す。
     pub fn width(&self) -> u32 {
         self.inner.width()
