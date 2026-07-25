@@ -28,3 +28,25 @@ jobs:
 
       - name: Run tests
         run: cargo test --workspace
+
+  wasm:
+    name: WebAssembly build and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1.17.0
+        with:
+          cache: false
+          rustflags: ""
+          target: wasm32-unknown-unknown
+
+      - name: Install wasm-pack
+        run: cargo install wasm-pack --version '=0.15.0' --locked
+
+      - name: Build WebAssembly package
+        run: ./scripts/build-web.sh
+
+      - name: Run WebAssembly tests
+        run: wasm-pack test --node crates/life-wasm
