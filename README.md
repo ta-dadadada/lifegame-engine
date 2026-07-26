@@ -153,6 +153,17 @@ Git管理対象外の`dist/`へ集約されます。
 └── .github/workflows/   # CIとGitHub Pagesデプロイ
 ```
 
+## コントリビューション
+
+変更時は、目的に応じて次の文書を参照してください。
+
+- コードエージェント共通の作業規約: [AGENTS.md](AGENTS.md)
+- アーキテクチャ、不変条件、変更箇所: [docs/architecture.md](docs/architecture.md)
+- Claude Code固有の入口: [CLAUDE.md](CLAUDE.md)
+
+エージェント固有の手順はREADMEへ重複記載せず、利用方法と公開情報は
+このREADMEを正とします。
+
 ## 配布方針
 
 このリポジトリは、ソースコードとGitHub Pages上のデモを公開します。
