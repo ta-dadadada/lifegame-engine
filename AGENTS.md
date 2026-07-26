@@ -32,13 +32,13 @@ local plans.
 
 ## Architecture Constraints
 
-Preserve the dependency direction `web → life-wasm → life-core`.
+Preserve the dependency directions `web → life-wasm → life-core` and `web → life-rules-wasm → life-rules`.
 
-- Keep browser APIs out of `life-core`.
-- Keep DOM, Canvas, and playback state out of `life-wasm`.
+- Keep browser APIs out of `life-core` and `life-rules`.
+- Keep DOM, Canvas, and playback state out of `life-wasm` and `life-rules-wasm`.
 - Keep npm, `node_modules`, and bundlers out of `web/`.
 - Create a fresh Wasm cell view for every render; never retain memory views across ticks.
-- Keep both crates at `publish = false` unless distribution is designed separately.
+- Keep all crates at `publish = false` unless distribution is designed separately.
 
 Technical details and change-specific checks belong in `docs/architecture.md`, not here.
 
@@ -52,6 +52,7 @@ cargo test --workspace --locked
 cargo lint
 RUSTDOCFLAGS='-D warnings' cargo doc --workspace --no-deps --locked
 wasm-pack test --node crates/life-wasm
+wasm-pack test --node crates/life-rules-wasm
 ./scripts/build-site.sh
 ```
 

@@ -13,7 +13,7 @@ fi
 
 "${script_dir}/build-site.sh"
 
-echo "Serving Cell Atlas at http://127.0.0.1:${port}/"
+echo "Serving the examples at http://127.0.0.1:${port}/ (Cell Atlas) and /rules.html (Rule Lab)"
 exec python3 -m http.server "${port}" \
   --bind 127.0.0.1 \
   --directory "${project_root}/dist"
