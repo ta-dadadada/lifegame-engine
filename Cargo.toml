@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "crates/life-core",
+    "crates/life-rules",
     "crates/life-wasm",
 ]
 resolver = "3"

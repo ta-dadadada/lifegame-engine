@@ -355,6 +355,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "life-rules"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+ "life-core",
+ "proptest",
+ "rand",
+]
+
+[[package]]
 name = "life-wasm"
 version = "0.1.0"
 dependencies = [
