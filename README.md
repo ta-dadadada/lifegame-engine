@@ -5,7 +5,8 @@ Rustで実装した、WebAssembly対応のConway's Game of Lifeエンジンで�
 依存関係を持たないRustコア、薄いWebAssemblyアダプター、Canvas 2Dによる
 Web UIの利用例を同じWorkspaceで提供します。
 
-- デモ: [Cell Atlas](https://ta-dadadada.github.io/lifegame-engine/)
+- デモ: [Cell Atlas](https://ta-dadadada.github.io/lifegame-engine/)（Conway）、
+  [Rule Lab](https://ta-dadadada.github.io/lifegame-engine/rules.html)（データ駆動ルール）
 - 開発者向け資料: [アーキテクチャ](docs/architecture.md)
 
 ## 特徴
@@ -13,6 +14,7 @@ Web UIの利用例を同じWorkspaceで提供します。
 - Conwayルール（B3/S23）とトーラス境界
 - ダブルバッファによる世代更新
 - セル操作、盤面置換、世代数・生存セル数の参照API
+- データ駆動セルオートマトン（ルール定義と状態をデータとして注入し解釈実行）
 - ブラウザAPIに依存しない`life-core`
 - `wasm-bindgen`を使用した薄い`life-wasm`アダプター
 - npm、JavaScriptフレームワーク、バンドラーを使用しないWeb UI
@@ -20,20 +22,22 @@ Web UIの利用例を同じWorkspaceで提供します。
 
 ## アーキテクチャ
 
-依存方向は次の一方向に限定しています。
+依存方向は次の二本の並列鎖に限定しています。
 
 ```text
-Web UI
-  ↓
-life-wasm
-  ↓
-life-core
+web/index.html          web/rules.html
+  ↓                       ↓
+life-wasm               life-rules-wasm
+  ↓                       ↓
+life-core               life-rules
 ```
 
 | コンポーネント | 役割 |
 | --- | --- |
 | `life-core` | 盤面状態、入力検証、Conwayルール、世代更新 |
 | `life-wasm` | JavaScript向けAPI、型変換、エラー変換、メモリ参照 |
+| `life-rules` | 状態とルールの注入、条件評価、一括実行、統計算出 |
+| `life-rules-wasm` | JSONルール定義の受け取り、履歴と統計のJavaScript公開 |
 | `web/` | Canvas描画、入力、再生制御、表示状態 |
 | `scripts/` | WebAssemblyと静的サイトのビルド、ローカル配信 |
 | `.github/workflows/` | Pull Request検証とGitHub Pagesデプロイ |
@@ -99,12 +103,14 @@ RustとWebAssemblyのテストを実行します。
 ```sh
 cargo test --workspace --locked
 wasm-pack test --node crates/life-wasm
+wasm-pack test --node crates/life-rules-wasm
 ```
 
-`life-core`のベンチマークを実行します。
+ベンチマークを実行します。
 
 ```sh
 cargo bench -p life-core --bench tick
+cargo bench -p life-rules --bench run
 ```
 
 品質チェックを実行します。
@@ -131,6 +137,11 @@ RUSTDOCFLAGS='-D warnings' cargo doc --workspace --no-deps --locked
 ./scripts/serve-local.sh 8080
 ```
 
+`web/`は2つのexampleページを提供します。Cell Atlas（`index.html`）はConwayルールの
+インタラクティブシミュレーション、Rule Lab（`rules.html`）はデータ駆動型ルール定義の
+エディタと実行履歴の再生機能です。ローカル配信時は`http://127.0.0.1:8000/rules.html`で
+Rule Labにアクセスできます。
+
 配信用の静的サイトだけを生成する場合は、次を実行します。
 
 ```sh
@@ -145,12 +156,14 @@ Git管理対象外の`dist/`へ集約されます。
 ```text
 .
 ├── crates/
-│   ├── life-core/       # Rustドメインロジック
-│   └── life-wasm/       # WebAssembly FFIアダプター
-├── docs/                # 公開する開発者向け技術資料
-├── scripts/             # ビルド・ローカル配信スクリプト
-├── web/                 # Cell Atlas Web UI
-└── .github/workflows/   # CIとGitHub Pagesデプロイ
+│   ├── life-core/        # Rustドメインロジック
+│   ├── life-wasm/        # WebAssembly FFIアダプター
+│   ├── life-rules/       # データ駆動セルオートマトンエンジン
+│   └── life-rules-wasm/  # WebAssembly FFIアダプター（life-rules向け）
+├── docs/                 # 公開する開発者向け技術資料
+├── scripts/              # ビルド・ローカル配信スクリプト
+├── web/                  # Example Web UI（Cell Atlas、Rule Lab）
+└── .github/workflows/    # CIとGitHub Pagesデプロイ
 ```
 
 ## コントリビューション

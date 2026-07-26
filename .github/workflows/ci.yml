@@ -50,4 +50,6 @@ jobs:
         run: ./scripts/build-site.sh
 
       - name: Run WebAssembly tests
-        run: wasm-pack test --node crates/life-wasm
+        run: |
+          wasm-pack test --node crates/life-wasm
+          wasm-pack test --node crates/life-rules-wasm

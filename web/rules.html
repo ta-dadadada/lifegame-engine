@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#071d2b" />
+    <meta
+      name="description"
+      content="A data-driven cellular automaton runner powered by Rust and WebAssembly."
+    />
+    <title>Rule Lab — Data-driven cellular automaton</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main id="app" class="page">
+      <header class="masthead">
+        <div>
+          <p class="eyebrow">Rule engine / Data-driven / Toroidal</p>
+          <h1>Rule Lab</h1>
+        </div>
+        <p class="lede">
+          Rules and states are injected as JSON. A run computes every
+          generation at once, then plays the recorded history back.
+        </p>
+      </header>
+
+      <section class="instrument" aria-labelledby="instrument-title">
+        <h2 id="instrument-title" class="visually-hidden">
+          Rule definition, playback controls, and field
+        </h2>
+
+        <div class="control-deck">
+          <div class="button-bank" role="group" aria-label="Run controls">
+            <button id="apply-button" class="primary-control" type="button">
+              Apply rules
+            </button>
+            <button id="run-button" type="button">Re-run</button>
+            <button id="play-button" type="button">Play</button>
+            <button id="pause-button" type="button" disabled>Pause</button>
+          </div>
+
+          <label class="speed-control" for="generations-input">
+            <span>Generations</span>
+            <span class="speed-input-row">
+              <input
+                id="generations-input"
+                type="number"
+                min="1"
+                max="500"
+                step="1"
+                value="120"
+              />
+            </span>
+          </label>
+
+          <label class="speed-control" for="seed-input">
+            <span>Seed</span>
+            <span class="speed-input-row">
+              <input
+                id="seed-input"
+                type="number"
+                min="0"
+                step="1"
+                value="2026"
+              />
+            </span>
+          </label>
+        </div>
+
+        <label class="definition-control" for="definition-input">
+          <span>Rule definition (JSON)</span>
+          <textarea
+            id="definition-input"
+            class="definition-input"
+            rows="14"
+            spellcheck="false"
+            aria-describedby="definition-error"
+          ></textarea>
+        </label>
+        <p id="definition-error" class="definition-error" role="alert" hidden></p>
+
+        <div class="readout" aria-live="polite">
+          <label class="speed-control" for="generation-slider">
+            <span>Generation</span>
+            <span class="speed-input-row">
+              <input
+                id="generation-slider"
+                type="range"
+                min="0"
+                max="0"
+                step="1"
+                value="0"
+              />
+              <output id="generation-output" for="generation-slider">0</output>
+            </span>
+          </label>
+        </div>
+
+        <div class="field-shell">
+          <div
+            class="canvas-scroll"
+            role="region"
+            tabindex="0"
+            aria-label="Scrollable cellular automaton field"
+          >
+            <canvas
+              id="rules-canvas"
+              class="rules-canvas"
+              width="960"
+              height="640"
+              aria-label="Cellular automaton field rendered from the injected rule definition."
+            ></canvas>
+          </div>
+        </div>
+
+        <p class="field-note">
+          Edit the JSON and press Apply rules to inject a new definition. An
+          invalid definition is reported without disturbing the current run.
+        </p>
+
+        <details class="statistics-panel">
+          <summary>Statistics</summary>
+          <pre id="statistics-output" class="statistics-output">{}</pre>
+        </details>
+      </section>
+
+      <footer class="page-footer">
+        <span>Rust → WebAssembly → Canvas 2D</span>
+        <a href="./index.html">Cell Atlas (Conway)</a>
+        <a href="https://github.com/ta-dadadada/lifegame-engine">View source</a>
+      </footer>
+    </main>
+
+    <main id="app-error" class="error-panel" role="alert" hidden>
+      <p class="eyebrow">Initialization stopped</p>
+      <h1>Failed to initialize the rule engine.</h1>
+      <p>Reload the page to try again.</p>
+    </main>
+
+    <noscript>
+      <p class="noscript-message">
+        JavaScript is required to run this simulation.
+      </p>
+    </noscript>
+
+    <script type="module" src="./rules-main.js"></script>
+  </body>
+</html>
