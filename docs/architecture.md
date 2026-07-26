@@ -8,26 +8,31 @@
 
 ## 全体構成
 
-依存方向は次の一方向に限定する。
+依存方向は次の二本の並列鎖に限定する。二本は互いに依存しない。
 
 ```text
-web/
-  ↓
-crates/life-wasm/
-  ↓
-crates/life-core/
+web/index.html            web/rules.html
+  ↓                         ↓
+crates/life-wasm/         crates/life-rules-wasm/
+  ↓                         ↓
+crates/life-core/         crates/life-rules/
 ```
 
 | 領域 | 主なファイル | 責務 |
 | --- | --- | --- |
-| Rustコア | `crates/life-core/src/` | 盤面状態、検証、ルール、境界、世代更新 |
-| Wasm境界 | `crates/life-wasm/src/lib.rs` | JavaScript向けAPI、型変換、エラー変換 |
+| Conwayコア | `crates/life-core/src/` | 盤面状態、検証、ルール、境界、世代更新 |
+| Conway Wasm境界 | `crates/life-wasm/src/lib.rs` | JavaScript向けAPI、型変換、エラー変換 |
+| ルールエンジン | `crates/life-rules/src/` | 状態とルールの解釈、一括実行、統計算出 |
+| ルールWasm境界 | `crates/life-rules-wasm/src/` | JSON定義の解釈、履歴と統計の公開 |
 | ブラウザUI | `web/` | 初期化、再生制御、入力、Canvas描画 |
 | ビルド | `scripts/` | Wasm生成、静的サイト集約、ローカル配信 |
 | 自動化 | `.github/workflows/` | Pull Request検証、GitHub Pagesデプロイ |
 
-`life-core`からWasmやブラウザへ依存させない。`life-wasm`へDOM、Canvas、
-イベント処理を追加しない。ブラウザ固有の状態は`web/`だけが所有する。
+`life-core`と`life-rules`からWasmやブラウザへ依存させない。
+`life-wasm`と`life-rules-wasm`へDOM、Canvas、イベント処理を追加しない。
+ブラウザ固有の状態は`web/`だけが所有する。
+
+`life-rules`は`life-core`に依存しない。等価性テストのための開発依存だけを持つ。
 
 ## `life-core`
 
@@ -82,6 +87,70 @@ camelCaseへ変換する。
 Rustの入力エラーは`JsError`へ変換し、JavaScriptでは同期例外として扱う。
 JavaScriptからセル配列を直接変更せず、盤面全体の更新には`replaceCells`を使う。
 
+## `life-rules`
+
+セル状態と遷移ルールを利用側から注入し、解釈して実行するエンジンである。
+`life-core`がConwayルールを実装で固定するのに対し、こちらはルールをデータとして受け取る。
+
+### 状態と不変条件
+
+- 状態名は構築時に`u8`のIDへ解決し、実行中は文字列を扱わない
+- 状態数は最大16
+- 近傍条件は`u16`のビットマスクへ事前コンパイルする
+- ルールは宣言順に評価し、最初に一致したものを適用する
+- どのルールにも一致しないセルは既定の状態になる
+- 適用確率を満たさなかったルールは不成立とし、次のルールの評価へ進む
+- 不正な定義は注入時にすべて拒否し、実行時には失敗させない
+- 盤面はトーラスとして扱い、近傍は状態別に数える
+
+### ランの実行
+
+`run`は`&self`を取り、エンジン自身を変更しない。
+同じ定義、初期配置、世代数、シードからは常に同じ履歴と統計を得る。
+
+N世代を一括で実行し、盤面履歴を`(世代数 + 1) * 幅 * 高さ`の連続した領域として返す。
+世代`g`の盤面は`g * 幅 * 高さ`から始まる。履歴自体をダブルバッファとして用いるため、
+毎世代の確保と履歴へのコピーはいずれも発生しない。
+
+乱数はセルを行優先で走査する順にのみ消費する。あるセルが乱数を消費するかは、
+前世代の盤面とルール定義だけで決まる。確率付きルールを含まない定義では乱数へ触れない。
+`rand`の`SmallRng`はポインタ幅で実装が変わり32bitのWebAssemblyで再現しないため、
+SplitMix64を`rng.rs`へ自前で実装している。
+
+### 統計
+
+統計は定義で指定された項目だけを算出する。算出はセル走査のループの内側では行わず、
+世代の切り替わりごとにまとめて観測する。
+
+誕生数と死亡数は状態ID`0`を空とみなし、`0`との出入りで数える。
+
+## `life-rules-wasm`
+
+`life-rules`をJavaScriptへ公開するアダプターである。
+JSONの解釈をこの層に閉じ込め、`life-rules`はJSONを知らない。
+
+| JavaScript API | 内容 |
+| --- | --- |
+| `new RuleEngine(json)` | JSON定義を検証してエンジンを構築 |
+| `run(initial, generations, seed)` | ランを実行し`RunOutcome`を返す |
+| `width()`、`height()`、`stateCount()` | 盤面と状態の情報 |
+| `stateId(name)`、`stateName(id)` | 状態名と内部IDの相互変換 |
+| `statesJson()` | 状態ごとの表示情報 |
+| `historyPtr()`、`historyLen()` | 盤面履歴のポインターと長さ |
+| `cellsPerGeneration()` | 1世代分のセル数 |
+| `statistics()` | 統計のJavaScriptオブジェクト |
+
+JSON側は`id`、`become`、`default`のような名前を使い、この層で読み替える。
+未知のキーは拒否する。`board.boundary`は任意で受け付け、`toroidal`以外は拒否する。
+
+状態の表示情報(`render`)はエンジンへ渡さず、この層が保持して利用側へ返す。
+
+統計の変換では、算出対象でない項目はキー自体を作らず、
+算出対象で検出されなかった項目は`null`とする。
+
+`RunOutcome`は盤面履歴を所有する。JavaScript側がハンドルを保持する間はポインターが
+有効であり続けるため、不要になった時点で`free()`する必要がある。
+
 ## WebAssemblyメモリと描画
 
 `web/controller.js`は描画のたびに、次の3値から新しい`Uint8Array`ビューを生成する。
@@ -101,6 +170,12 @@ Universeを変更しない。
 
 ### コンポーネント
 
+`web/`は2つのexampleページを持つ。両者はファイルを共有せず、`style.css`だけを共有する。
+
+#### Cell Atlas(`index.html`)
+
+Conwayエンジンを1世代ずつ進める従来のページである。
+
 | ファイル | 責務 |
 | --- | --- |
 | `main.js` | Wasm初期化、DOM取得、コンポーネント接続 |
@@ -108,9 +183,24 @@ Universeを変更しない。
 | `renderer.js` | Canvasサイズ設定、セルとグリッドの描画 |
 | `coordinates.js` | 画面座標からセル座標への変換 |
 | `index.html` | UI構造とアクセシブルなラベル |
-| `style.css` | Cell Atlasの外観とレスポンシブ表示 |
+
+#### Rule Lab(`rules.html`)
+
+ルール定義をJSONで注入し、一括実行した履歴を再生するページである。
+
+| ファイル | 責務 |
+| --- | --- |
+| `rules-main.js` | Wasm初期化、既定定義の投入、DOM接続 |
+| `rules-controller.js` | 定義の注入、ラン実行、履歴の再生、統計表示 |
+| `rules-renderer.js` | 状態ごとの色による多状態セルの描画 |
+| `rules.html` | UI構造とアクセシブルなラベル |
+
+`style.css`は両ページで共有する。Rule Labのcanvasは盤面比が可変であるため、
+`.rules-canvas`で既定の縦横比を打ち消す。
 
 ### 実行設定
+
+Cell Atlas:
 
 - 盤面: 160 × 100セル
 - Canvas内部サイズ: 1280 × 800
@@ -122,6 +212,15 @@ Universeを変更しない。
 
 盤面サイズを変更する場合は、`main.js`の定数だけでなく、`index.html`の説明、
 Canvasのラベル、軸表示も同時に更新する。
+
+Rule Lab:
+
+- 盤面: 定義で指定する。既定は96 × 64セル
+- セルの大きさは盤面の幅から算出する
+- 初期状態: 生存率30%のランダム盤面
+- 再生は毎秒12世代で履歴の添字を進め、末尾に達したら先頭へ戻る
+- 再生中にWasmを呼び出さない
+- ラン実行中のセル編集は提供しない
 
 ## 主なデータフロー
 
@@ -148,13 +247,25 @@ Canvasのラベル、軸表示も同時に更新する。
 3. `toggleCell`を呼び出す
 4. Canvasと生存セル数を更新する
 
+### ルール定義の注入とランの再生
+
+1. `rules-main.js`がWasmモジュールを初期化し、既定の定義をtextareaへ入れる
+2. Controllerが定義から`RuleEngine`の構築を試みる
+3. 失敗した場合はエラーを表示し、既存のエンジンと盤面を保持する
+4. 成功した場合は直前の`RunOutcome`とエンジンを解放してから差し替える
+5. ランダムな初期配置でランを実行し、履歴と統計を受け取る
+6. 世代スライダーまたは再生で履歴の添字を進め、都度ビューを生成して描画する
+
 ## ビルドとデプロイ
 
 | コマンド | 結果 |
 | --- | --- |
-| `./scripts/build-web.sh` | `life-wasm`を`dist/wasm/`へ生成 |
+| `./scripts/build-web.sh` | `life-wasm`を`dist/wasm/`へ、`life-rules-wasm`を`dist/wasm-rules/`へ生成 |
 | `./scripts/build-site.sh` | `dist/`を再構築し、UIとWasmを集約 |
 | `./scripts/serve-local.sh [port]` | サイトを生成してlocalhostで配信 |
+
+Wasmの出力先をクレートごとに分けるのは、`wasm-pack`が`package.json`などを
+固定名で書き出し、同じ出力先を共有すると互いに上書きするためである。
 
 `dist/`は生成物であり、Git管理しない。HTML、CSS、JavaScript、Wasmの参照は
 GitHub Pagesの`/lifegame-engine/`サブパスで動作するよう相対パスにする。
@@ -169,9 +280,14 @@ GitHub Pagesの`/lifegame-engine/`サブパスで動作するよう相対パス�
 | --- | --- | --- |
 | ライフゲームの状態遷移 | `life-core` | 単体テスト、プロパティテスト |
 | 入力検証やエラー | `life-core` | 状態が変更されない異常系テスト |
-| JavaScript公開API | `life-wasm` | Wasmテスト、生成された型定義 |
+| Conway用のJavaScript公開API | `life-wasm` | Wasmテスト、生成された型定義 |
+| ルールの評価や条件の語彙 | `life-rules` | Conway等価性テスト、決定性のテスト |
+| ルール定義の検証 | `life-rules` | 注入時に拒否される異常系テスト |
+| 統計の算出 | `life-rules` | 統計テスト、ホットループへの影響 |
+| ルール定義のJSON形式 | `life-rules-wasm` | Wasmテスト、未知キーと未対応値の拒否 |
 | 再生や操作の挙動 | `web/controller.js` | 表示同期、停止条件、ブラウザ操作 |
-| 描画 | `web/renderer.js` | セル配列長、デスクトップとモバイル表示 |
+| ルール注入と履歴再生 | `web/rules-controller.js` | 失敗時に状態を保つこと、`free()`の呼び出し |
+| 描画 | `web/renderer.js`、`web/rules-renderer.js` | セル配列長、デスクトップとモバイル表示 |
 | 座標変換 | `web/coordinates.js` | CanvasのCSS拡縮とスクロール |
 | 配信物 | `scripts/` | `dist/`内容、サブパスでの読み込み |
 | CI/CD | `.github/workflows/` | ActionのSHA、PRと`main`の権限差 |
@@ -187,6 +303,7 @@ cargo test --workspace --locked
 cargo clippy --workspace --all-targets -- -D warnings
 RUSTDOCFLAGS='-D warnings' cargo doc --workspace --no-deps --locked
 wasm-pack test --node crates/life-wasm
+wasm-pack test --node crates/life-rules-wasm
 ./scripts/build-site.sh
 ```
 
@@ -204,10 +321,14 @@ Actionlintも実行する。UI変更ではキーボード操作、デスクト�
 
 ## 維持する制約
 
-- `life-core`へWasmやブラウザの依存を追加しない
-- `life-wasm`へDOM、Canvas、再生状態を追加しない
+- `life-core`と`life-rules`へWasmやブラウザの依存を追加しない
+- `life-wasm`と`life-rules-wasm`へDOM、Canvas、再生状態を追加しない
+- `life-rules`をJSONやシリアライズ形式に依存させない
+- `life-rules`から`life-core`へ依存させない
+- `life-rules`へ勝敗、報酬、進行など、ゲーム固有の概念を持ち込まない
 - JavaScriptからWebAssemblyメモリを直接変更しない
 - 描画用のメモリビューを長期間保持しない
+- Wasmの出力先をクレートごとに分ける
 - npm、`node_modules`、JavaScriptバンドラーを導入しない
 - `dist/`をコミットしない
 - crates.ioへの公開を有効化しない

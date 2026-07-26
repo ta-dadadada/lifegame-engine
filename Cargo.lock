@@ -365,6 +365,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "life-rules-wasm"
+version = "0.1.0"
+dependencies = [
+ "js-sys",
+ "life-rules",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-test",
+]
+
+[[package]]
 name = "life-wasm"
 version = "0.1.0"
 dependencies = [
