@@ -1,41 +1,131 @@
 # lifegame-engine
 
-Rustで実装する、WebAssembly対応のライフゲームエンジンです。
+Rustで実装した、WebAssembly対応のConway's Game of Lifeエンジンです。
+シミュレーションをブラウザから分離して再利用できることを主眼とし、
+依存関係を持たないRustコア、薄いWebAssemblyアダプター、Canvas 2Dによる
+Web UIの利用例を同じWorkspaceで提供します。
+
+- デモ: [Cell Atlas](https://ta-dadadada.github.io/lifegame-engine/)
+- 開発者向け資料: [アーキテクチャ](docs/architecture.md)
+
+## 特徴
+
+- Conwayルール（B3/S23）とトーラス境界
+- ダブルバッファによる世代更新
+- セル操作、盤面置換、世代数・生存セル数の参照API
+- ブラウザAPIに依存しない`life-core`
+- `wasm-bindgen`を使用した薄い`life-wasm`アダプター
+- npm、JavaScriptフレームワーク、バンドラーを使用しないWeb UI
+- Rust、WebAssembly、GitHub Pagesを検証するGitHub Actions
+
+## アーキテクチャ
+
+依存方向は次の一方向に限定しています。
+
+```text
+Web UI
+  ↓
+life-wasm
+  ↓
+life-core
+```
+
+| コンポーネント | 役割 |
+| --- | --- |
+| `life-core` | 盤面状態、入力検証、Conwayルール、世代更新 |
+| `life-wasm` | JavaScript向けAPI、型変換、エラー変換、メモリ参照 |
+| `web/` | Canvas描画、入力、再生制御、表示状態 |
+| `scripts/` | WebAssemblyと静的サイトのビルド、ローカル配信 |
+| `.github/workflows/` | Pull Request検証とGitHub Pagesデプロイ |
+
+詳細な責務、状態の不変条件、変更時の確認事項は
+[docs/architecture.md](docs/architecture.md)を参照してください。
+
+## Rustコアの利用
+
+このリポジトリをチェックアウトし、利用側の`Cargo.toml`から`life-core`を
+パス依存として参照できます。
+
+```toml
+[dependencies]
+life-core = { path = "../lifegame-engine/crates/life-core" }
+```
+
+```rust
+use life_core::Universe;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut universe = Universe::new(5, 5)?;
+    universe.set_cell(1, 2, true)?;
+    universe.set_cell(2, 2, true)?;
+    universe.set_cell(3, 2, true)?;
+
+    universe.tick();
+
+    println!(
+        "generation={}, population={}",
+        universe.generation(),
+        universe.population()
+    );
+    Ok(())
+}
+```
 
 ## 必要環境
 
-- Rust 1.97.1（`rust-toolchain.toml` により自動選択）
-- `wasm32-unknown-unknown` ターゲット
+- Rust 1.97.1（`rust-toolchain.toml`により自動選択）
+- `wasm32-unknown-unknown`ターゲット
 - wasm-pack 0.15.0
 - Node.js（WebAssemblyテストを実行する場合）
 - Python 3（ローカルWeb UIを配信する場合）
+
+初回のみ、WebAssemblyターゲットとwasm-packを準備します。
 
 ```sh
 rustup target add wasm32-unknown-unknown
 cargo install wasm-pack --version '=0.15.0' --locked
 ```
 
-## ローカルビルド
+## ビルドとテスト
+
+Workspace全体をビルドします。
 
 ```sh
-cargo build --workspace
+cargo build --workspace --locked
 ```
 
-## テスト
+RustとWebAssemblyのテストを実行します。
 
 ```sh
-cargo test --workspace
+cargo test --workspace --locked
 wasm-pack test --node crates/life-wasm
 ```
 
+`life-core`のベンチマークを実行します。
+
+```sh
+cargo bench -p life-core --bench tick
+```
+
+品質チェックを実行します。
+
+```sh
+cargo fmt --all -- --check
+cargo lint
+RUSTDOCFLAGS='-D warnings' cargo doc --workspace --no-deps --locked
+```
+
+`cargo lint`は、警告をエラーとして扱うWorkspace全体のClippyチェックです。
+
 ## Web UI
+
+ローカルサーバーを起動します。
 
 ```sh
 ./scripts/serve-local.sh
 ```
 
-`http://127.0.0.1:8000/`をブラウザで開きます。ポートを変更する場合は、
-引数で指定します。
+ブラウザで`http://127.0.0.1:8000/`を開きます。ポートは引数で変更できます。
 
 ```sh
 ./scripts/serve-local.sh 8080
@@ -48,13 +138,35 @@ wasm-pack test --node crates/life-wasm
 ```
 
 `web/`の静的ファイルとES Modules向けのWebAssembly生成物は、
-`dist/`へ集約されます。
+Git管理対象外の`dist/`へ集約されます。
 
-## 品質チェック
+## ディレクトリ構成
 
-```sh
-cargo fmt --all -- --check
-cargo lint
+```text
+.
+├── crates/
+│   ├── life-core/       # Rustドメインロジック
+│   └── life-wasm/       # WebAssembly FFIアダプター
+├── docs/                # 公開する開発者向け技術資料
+├── scripts/             # ビルド・ローカル配信スクリプト
+├── web/                 # Cell Atlas Web UI
+└── .github/workflows/   # CIとGitHub Pagesデプロイ
 ```
 
-`cargo lint` は、警告をエラーとして扱うClippyのWorkspace全体チェックです。
+## 配布方針
+
+このリポジトリは、ソースコードとGitHub Pages上のデモを公開します。
+各クレートには`publish = false`を設定しており、crates.ioへの公開は行いません。
+GitHub ReleasesやGitHub Packages向けの成果物も現時点では提供していません。
+
+## ライセンス
+
+次のいずれかを選択できます。
+
+- [Apache License, Version 2.0](LICENSE-APACHE)
+- [MIT License](LICENSE-MIT)
+
+Unless you explicitly state otherwise, any contribution intentionally
+submitted for inclusion in the work by you, as defined in the Apache-2.0
+license, shall be dual licensed as above, without any additional terms or
+conditions.
