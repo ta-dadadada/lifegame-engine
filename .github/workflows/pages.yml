@@ -38,7 +38,10 @@ jobs:
         run: cargo test --workspace
 
       - name: Install wasm-pack
-        run: cargo install wasm-pack --version '=0.15.0' --locked
+        uses: taiki-e/install-action@50414676f9f5d50a65992c6dd2ed02641263226c # v2.82.10
+        with:
+          tool: wasm-pack@0.15.0
+          fallback: none
 
       - name: Run WebAssembly tests
         run: wasm-pack test --node crates/life-wasm
